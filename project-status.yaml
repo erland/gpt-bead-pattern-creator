@@ -1,0 +1,17 @@
+delivery:
+  mode: github
+progress:
+  current_step: 2
+  last_completed_step: 1
+  completed_steps:
+  - 1
+  skipped_steps: []
+  inserted_steps: []
+validation:
+  last_result: pass
+project_hygiene:
+  last_result: pass
+next_step:
+  recommended: 2
+  title: Verifiera mått och färger
+  reason: Utskriftens skala och färgkoderna är inte bekräftade.
