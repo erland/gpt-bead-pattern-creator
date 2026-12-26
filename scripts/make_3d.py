@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Make 1:1 scale PDF parts for glued 3D models in Hama Midi: crossed parts, boxes and houses.
+"""Make 1:1 scale PDF parts for glued 3D models in Hama Midi: crossed parts, boxes, houses, pyramid roofs.
 
 One bead is treated as a 5 mm cube, so a flat part is one unit thick.
 Input (--spec) is JSON:
@@ -11,8 +11,11 @@ Input (--spec) is JSON:
       {"type": "box", "width": 10, "depth": 10, "height": 8, "lid": true,
        "colors": {"walls": "H08", "floor": "H08", "lid": "H03"}},
       {"type": "cross", "name": "Granen",
-       "parts": [{"legend": {"g": "H10"}, "rows": [...]}, {"legend": {"g": "H10"}, "rows": [...]}]}
+       "parts": [{"legend": {"g": "H10"}, "rows": [...]}, {"legend": {"g": "H10"}, "rows": [...]}]},
+      {"type": "pyramid", "name": "Tornspiran", "width": 9, "step_height": 2, "on": "Tornet"}
     ]}
+Placement for the assembly picture: "at": [x, y] (front left corner), "on": "<name>", "rotate": 90.
+A house takes "overhang": false for a roof that ends at the gables.
 Sizes are outer sizes in beads. Decor rows are drawn from the top left of a part; "." keeps the base colour.
 """
 from __future__ import annotations
@@ -29,6 +32,7 @@ from reportlab.lib.units import mm
 from reportlab.pdfgen import canvas
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import assembly  # noqa: E402
 from make_pattern import (BOARD, BY_CODE, PITCH_MM, SYMBOLS, available, bead,  # noqa: E402
                           grid_from_spec, profile, ruler)
 
@@ -174,14 +178,61 @@ def build_box(model: dict) -> dict:
         length = round(d * ROOF_SLOPE) + 1
         if length + 1 > BOARD:
             raise ValueError("Taket får inte plats på en platta. Minska depth.")
+        roof_width = w + 2 if model.get("overhang", True) else w
         for name, rows in (("roof_front", length + 1), ("roof_back", length)):
-            parts[name] = {(c, r): roof for c in range(w + 2) for r in range(rows)}
+            parts[name] = {(c, r): roof for c in range(roof_width) for r in range(rows)}
     elif model.get("lid"):
         lid = colour(model, "lid")
         parts["lid"] = {(c, r): lid for c in range(w) for r in range(d)}
         parts["lid_rim"] = {(c, r): lid for c in range(w - 2) for r in range(d - 2)}
     apply_decor(model, parts)
     return parts
+
+
+def build_pyramid(model: dict) -> dict:
+    """Stepped roof: square-ish rings glued on top of each other, largest at the bottom."""
+    w = check_size("width", model.get("width"))
+    d = check_size("depth", model.get("depth", w))
+    step = check_size("step_height", model.get("step_height", 2), 1, 3)
+    code = colour(model, "roof")
+    model.update(width=w, depth=d, step_height=step)
+    parts = {}
+    number = 0
+    while min(w, d) > 1:  # a single bead cannot be ironed on its own
+        ring = {(c, r): code for c in range(w) for r in range(d) if min(c, r, w - 1 - c, d - 1 - r) < 2}
+        for _ in range(step):
+            number += 1
+            parts[f"layer_{number}"] = dict(ring)
+        w, d = w - 2, d - 2
+    return parts
+
+
+def pack(parts: list) -> list:
+    """Place several small parts on as few boards as possible, one empty peg apart."""
+    boards: list = []
+    x = y = shelf = 0
+    for part in sorted(parts, key=lambda p: (-extent(p)[1], -extent(p)[0])):
+        width, height = extent(part)
+        if boards and x + width > BOARD:
+            x, y, shelf = 0, y + shelf + 1, 0
+        if not boards or y + height > BOARD:
+            boards.append({})
+            x = y = shelf = 0
+        boards[-1].update({(c + x, r + y): v for (c, r), v in part.items()})
+        x, shelf = x + width + 1, max(shelf, height)
+    return boards
+
+
+def part_name(key: str) -> str:
+    return f"Lager {key.split('_')[1]} (1 = underst)" if key.startswith("layer_") else NAMES[key]
+
+
+def pages(model: dict, parts: dict) -> list:
+    """(heading, cells) for every board page of a model."""
+    if model["type"] != "pyramid":
+        return [(part_name(k), p) for k, p in parts.items()]
+    boards = pack(list(parts.values()))
+    return [(f"Takets lager, platta {n} av {len(boards)}", b) for n, b in enumerate(boards, 1)]
 
 
 def build_cross(model: dict) -> dict:
@@ -206,6 +257,7 @@ def build_cross(model: dict) -> dict:
     middle = shared[0] + len(shared) // 2
     # Part 1 is open from the top to the middle, part 2 from the middle to the bottom.
     cut = [{r for r in rows[0] if r < middle}, {r for r in rows[1] if r >= middle}]
+    model["slots"] = columns
     parts = {}
     for name, part, column, removed in zip(("part_1", "part_2"), cells, columns, cut):
         rest = {k: v for k, v in part.items() if not (k[0] == column and k[1] in removed)}
@@ -227,6 +279,8 @@ STEPS = {
     "box": ["Limma fram- och baksidan mot botten så att tapparna greppar i varandra.",
             "Limma dit sidorna."],
     "lid": ["Limma innerkanten mitt under locket. Locket ligger löst på lådan."],
+    "pyramid": ["Limma lagren mitt på varandra, störst underst. Varje storlek finns step_height gånger.",
+                "Ställ eller limma taket ovanpå tornet eller lådan."],
     "cross": ["Skjut ner del 2 i skåran på del 1 tills underkanterna möts.",
               "Sätt en droppe lim i korset om det glappar. Sitter det för trångt, ta bort en pärla längst in."],
 }
@@ -234,7 +288,8 @@ STEPS = {
 
 def steps_for(model: dict) -> list[str]:
     extra = STEPS["lid"] if model["type"] == "box" and model.get("lid") else []
-    return STEPS[model["type"]] + extra
+    steps = STEPS[model["type"]] + extra
+    return [s.replace("step_height", str(model.get("step_height", 2))) for s in steps]
 
 
 def extent(part: dict) -> tuple[int, int]:
@@ -271,7 +326,7 @@ def write_pdf(out: Path, built: list, title: str, age: int, pitch_mm: float) -> 
         line(model["name"], 13, "Helvetica-Bold", 6)
         for key, part in parts.items():
             w, h = extent(part)
-            line(f"- {NAMES[key]}: {w} x {h} rutor ({w * pitch_mm / 10:g} x {h * pitch_mm / 10:g} cm), {len(part)} pärlor")
+            line(f"- {part_name(key)}: {w} x {h} rutor ({w * pitch_mm / 10:g} x {h * pitch_mm / 10:g} cm), {len(part)} pärlor")
         for number, step in enumerate(steps_for(model), 1):
             line(f"{number}. {step}", 9, gap=4.6)
 
@@ -291,16 +346,32 @@ def write_pdf(out: Path, built: list, title: str, age: int, pitch_mm: float) -> 
     ruler(pdf, left, 18 * mm)
     pdf.showPage()
 
+    placed = assembly.place(built)
+    pdf.setFillColor(black)
+    pdf.setFont("Helvetica-Bold", 16)
+    pdf.drawString(left, page_h - 20 * mm, "Monteringsbild")
+    pdf.setFont("Helvetica", 9)
+    pdf.drawString(left, page_h - 26 * mm, "Sedd snett framifrån. Förenklad: sneda tak ritas trappstegsformade. Inte i skala.")
+    assembly.draw_isometric(pdf, placed, left, 100 * mm, page_w - 2 * left, page_h - 135 * mm)
+    pdf.setFillColor(black)
+    pdf.setFont("Helvetica-Bold", 11)
+    pdf.drawString(left, 90 * mm, "Sett uppifrån (framsidan nedåt)")
+    assembly.draw_plan(pdf, placed, left, 20 * mm, 90 * mm, 64 * mm)
+    pdf.setFont("Helvetica", 10)
+    for number, (name, _) in enumerate(placed, 1):
+        pdf.drawString(left + 100 * mm, (80 - number * 6) * mm, f"{number}. {name}")
+    pdf.showPage()
+
     pitch = pitch_mm * mm
     board = BOARD * pitch
     x0, y0 = (page_w - board) / 2, (page_h - board) / 2
     for model, parts in built:
-        for key, part in parts.items():
+        for heading, part in pages(model, parts):
             width, height = extent(part)
             offset_x, offset_y = (BOARD - width) // 2, (BOARD - height) // 2
             pdf.setFillColor(black)
             pdf.setFont("Helvetica-Bold", 13)
-            pdf.drawString(x0, y0 + board + 12 * mm, f"{model['name']}: {NAMES[key]}")
+            pdf.drawString(x0, y0 + board + 12 * mm, f"{model['name']}: {heading}")
             pdf.setFont("Helvetica", 9)
             pdf.drawString(x0, y0 + board + 7 * mm, "UPP är mot sidans överkant. Skala 1:1, lägg under en genomskinlig platta.")
             pdf.setStrokeColor(HexColor("#999999"))
@@ -321,6 +392,9 @@ def write_pdf(out: Path, built: list, title: str, age: int, pitch_mm: float) -> 
     return counts
 
 
+BUILDERS = {"cross": build_cross, "box": build_box, "house": build_box, "pyramid": build_pyramid}
+
+
 def make(out: Path, age: int, title: str, spec: dict, codes: list[str] | None = None,
          pitch_mm: float = PITCH_MM) -> dict:
     colour_limit, _ = profile(age)
@@ -332,10 +406,12 @@ def make(out: Path, age: int, title: str, spec: dict, codes: list[str] | None = 
     built = []
     for number, model in enumerate(models, 1):
         kind = model.get("type")
-        if kind not in ("cross", "box", "house"):
-            raise ValueError("type måste vara cross, box eller house.")
+        if kind not in BUILDERS:
+            raise ValueError("type måste vara cross, box, house eller pyramid.")
         model = {**model, "name": model.get("name") or f"Modell {number}"}
-        built.append((model, build_cross(model) if kind == "cross" else build_box(model)))
+        built.append((model, BUILDERS[kind](model)))
+    if len({m["name"] for m, _ in built}) != len(built):
+        raise ValueError("Varje modell måste ha ett unikt namn.")
     used = {v for _, parts in built for part in parts.values() for v in part.values()}
     if len(used) > colour_limit:
         raise ValueError(f"För {age} år: högst {colour_limit} färger, modellen har {len(used)}.")
@@ -345,7 +421,7 @@ def make(out: Path, age: int, title: str, spec: dict, codes: list[str] | None = 
     return {
         "pdf": str(out),
         "models": [{"name": m["name"], "type": m["type"],
-                    "parts": [{"part": NAMES[k], "size": list(extent(p)), "beads": len(p)} for k, p in parts.items()]}
+                    "parts": [{"part": part_name(k), "size": list(extent(p)), "beads": len(p)} for k, p in parts.items()]}
                    for m, parts in built],
         "beads": sum(counts.values()),
         "colours": [{"code": c, "name": BY_CODE[c][1], "count": n} for c, n in counts.most_common()],

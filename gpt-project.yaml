@@ -141,8 +141,8 @@ runtime:
         - docs/third-party-licenses.md
       - id: bead-3d
         name: bead-3d
-        description: Gör delar för limmade 3D-byggen i Hama Midi (korsade delar, lådor
-          och hus) som skalenlig PDF.
+        description: Gör delar för limmade 3D-byggen i Hama Midi (korsade delar, lådor,
+          hus och pyramidtak) som skalenlig PDF med monteringsbild.
         references:
         - docs/third-party-licenses.md
     validation:
@@ -167,11 +167,12 @@ skills:
     assets: []
   - id: bead-3d
     name: bead-3d
-    description: Gör delar för limmade 3D-byggen i Hama Midi (korsade delar, lådor
-      och hus) som skalenlig PDF.
+    description: Gör delar för limmade 3D-byggen i Hama Midi (korsade delar, lådor,
+      hus och pyramidtak) som skalenlig PDF med monteringsbild.
     source: canonical/skills/bead-3d/behavior.md
     scripts:
     - scripts/make_3d.py
+    - scripts/assembly.py
     - scripts/make_pattern.py
     - scripts/hama_palette.py
     references:
@@ -206,6 +207,7 @@ engine:
   resources:
   - scripts/make_pattern.py
   - scripts/make_3d.py
+  - scripts/assembly.py
   - scripts/hama_palette.py
   - scripts/selftest.py
   - requirements.txt

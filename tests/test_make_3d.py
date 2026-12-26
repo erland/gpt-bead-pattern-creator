@@ -57,3 +57,46 @@ def test_age_and_size_limits(tmp_path):
         m3.make(tmp_path / "a.pdf", 4, "Test", spec)
     with pytest.raises(ValueError, match="width"):
         m3.build_box({"type": "box", "width": 40, "depth": 8, "height": 6})
+
+
+def church(**house):
+    return {"models": [
+        {"type": "house", "name": "Kyrkan", "width": 21, "depth": 14, "height": 12, "at": [9, 0], **house},
+        {"type": "box", "name": "Tornet", "width": 9, "depth": 9, "height": 20, "at": [0, 3]},
+        {"type": "pyramid", "name": "Spiran", "width": 9, "on": "Tornet"}]}
+
+
+def test_church_with_pyramid_and_assembly(tmp_path):
+    result = m3.make(tmp_path / "a.pdf", 10, "Kyrka", church(overhang=False))
+    assert len(result["models"][2]["parts"]) == 8
+    assert result["beads"] == sum(p["beads"] for m in result["models"] for p in m["parts"])
+
+
+def test_colliding_models_are_refused(tmp_path):
+    with pytest.raises(ValueError, match="krockar"):
+        m3.make(tmp_path / "a.pdf", 10, "Kyrka", church(at=[8, 0]))
+
+
+def test_pyramid_layers_rest_on_each_other_and_pack():
+    model = {"type": "pyramid", "width": 13, "depth": 9}
+    parts = m3.build_pyramid(model)
+    voxels = m3.assembly.model_voxels(model, parts)
+    top = max(z for _, _, z in voxels)
+    for z in range(1, top + 1):
+        layer = {(x, y) for x, y, k in voxels if k == z}
+        below = {(x, y) for x, y, k in voxels if k == z - 1}
+        assert layer & below
+    for part in parts.values():
+        assert m3.connected(part)
+    boards = m3.pack(list(parts.values()))
+    assert sum(map(len, boards)) == sum(map(len, parts.values()))
+    assert all(max(m3.extent(b)) <= 29 for b in boards)
+
+
+@pytest.mark.parametrize("kind", ["box", "house"])
+def test_assembly_voxels_match_the_parts(kind):
+    model = {"type": kind, "width": 11, "depth": 10, "height": 8}
+    parts = m3.build_box(model)
+    voxels = m3.assembly.model_voxels(model, parts)
+    owners = m3.shell_owners(11, 10, 8)
+    assert set(owners) <= set(voxels)

@@ -15,7 +15,7 @@ python scripts/make_pattern.py --age 8 --title "Hunden" --image foto.jpg --remov
 python scripts/make_3d.py --age 9 --spec bygge.json
 ```
 
-Korsade delar, lådor och hus med sadeltak. Formatet beskrivs i `canonical/skills/bead-3d/behavior.md`.
+Korsade delar, lådor, hus med sadeltak och pyramidtak, med monteringsbild. Formatet beskrivs i `canonical/skills/bead-3d/behavior.md`.
 
 ## Utveckla
 
@@ -30,7 +30,7 @@ Färgdata och licens: `docs/third-party-licenses.md`.
 
 ## Begränsningar per plattform
 
-- Claude Projects-paketet innehåller bara instruktionen; ladda upp `scripts/make_pattern.py`, `scripts/make_3d.py` och `scripts/hama_palette.py` själv om projektet kan köra kod.
+- Claude Projects-paketet innehåller bara instruktionen; ladda upp `scripts/make_pattern.py`, `scripts/make_3d.py`, `scripts/assembly.py` och `scripts/hama_palette.py` själv om projektet kan köra kod.
 - Övriga paket innehåller skripten, men kräver att värdmiljön kan köra Python med Pillow och reportlab. Detta är inte testat i någon värdmiljö ännu.
 
 ## Release

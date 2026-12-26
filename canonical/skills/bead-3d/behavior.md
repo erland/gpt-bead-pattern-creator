@@ -9,6 +9,7 @@ Delar pärlas platt, stryks var för sig och limmas ihop. Kör `scripts/make_3d.
    - **cross** (korsade delar): två platta figurer som skjuts ihop i kors. Träd, djur, raket, snöflinga.
    - **box**: låda, med eller utan löst lock.
    - **house**: väggar, botten och sadeltak.
+   - **pyramid**: trappat pyramidtak av lager, för torn och slott. Ställs på en `box` utan lock med samma mått.
    - Sätt ihop flera modeller i samma `models`-lista för till exempel slott (hus och torn) eller tåg (flera lådor). Beskriv själv hur de placeras.
 3. Går motivet inte att bygga så (rörliga delar, rundade former, fri skulptur): säg det och föreslå närmaste variant.
 4. Skriv specifikationen som JSON och kör skriptet. Ändra och kör igen om det säger ifrån.
@@ -24,7 +25,8 @@ Delar pärlas platt, stryks var för sig och limmas ihop. Kör `scripts/make_3d.
    "colors": {"walls": "H12", "floor": "H12", "lid": "H03"}},
   {"type": "cross", "name": "Granen", "parts": [
    {"legend": {"g": "H10"}, "rows": ["..g..", ".ggg.", "..g..", ".ggg.", "ggggg", "..g.."]},
-   {"legend": {"g": "H10"}, "rows": ["..g..", ".ggg.", "..g..", ".ggg.", "ggggg", "..g.."]}]}
+   {"legend": {"g": "H10"}, "rows": ["..g..", ".ggg.", "..g..", ".ggg.", "ggggg", "..g.."]}]},
+  {"type": "pyramid", "name": "Spiran", "width": 10, "depth": 8, "step_height": 2, "on": "Skattkistan"}
 ]}
 ```
 
@@ -36,6 +38,20 @@ python scripts/make_3d.py --age 9 --title "Stugan" --spec bygge.json --out stuga
 - `door` och `windows` (standard true) styr öppningarnas färgfält. De ritas när höjden är minst 7.
 - `decor` ritar egna detaljer på en del (`front`, `back`, `left`, `right`, `floor`, `roof_front`, `roof_back`, `lid`), räknat från delens övre vänstra hörn; `.` behåller grundfärgen.
 - **cross:** rita båda figurerna breda och sammanhängande, minst 4 rader höga, med material på båda sidor om mitten. `slot_column` (räknat från 1) flyttar skåran.
+
+## Monteringsbild
+
+PDF:en får alltid en bild av det färdiga bygget och en plan uppifrån. Ange hur modellerna står, annars hamnar de bredvid varandra:
+
+- `at`: `[x, y]` för modellens främre vänstra hörn, takutsprång inräknat, i rutor (x åt höger, y bakåt).
+- `on`: namnet på en tidigare modell som den ska stå ovanpå (centreras om `at` saknas).
+- `rotate`: 0, 90, 180 eller 270.
+- `overhang`: false på ett `house` tar bort takutsprånget vid gavlarna, så att ett torn kan stå tätt intill.
+- Namnen måste vara unika. Säger skriptet att modeller krockar: flytta dem och kör igen.
+
+`step_height` (1–3) styr hur brant pyramidtaket blir.
+
+**Kyrka:** `house` (kyrkorummet, `"at": [9, 0]`, `overhang` false), `box` (tornet, `"at": [0, 3]`) och `pyramid` (`"on"` tornet).
 
 ## Gränser
 
