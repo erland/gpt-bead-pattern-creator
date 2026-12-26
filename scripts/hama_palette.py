@@ -102,7 +102,7 @@ COLORS = [
     ('H117', 'Taupe Grey', '#777169', True),
     ('H118', 'Maroon Red', '#612932', True),
     ('H119', 'Sky Blue', '#4167B4', True),
-    ('H120', 'Dusty Blue', '#CCDFD9', True),
-    ('H121', 'Pink', '#CCDFD9', True),
-    ('H122', 'Curry Yellow', '#CCDFD9', True),
+    ('H120', 'Dusty Blue', '#BBD9DC', True),
+    ('H121', 'Pink', '#EF537E', True),
+    ('H122', 'Curry Yellow', '#BE8936', True),
 ]
