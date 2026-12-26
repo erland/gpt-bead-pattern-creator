@@ -1,17 +1,21 @@
 delivery:
   mode: github
 progress:
-  current_step: 2
+  current_step: 5
   last_completed_step: 1
   completed_steps:
   - 1
-  skipped_steps: []
+  skipped_steps:
+  - 2
+  - 3
+  - 4
   inserted_steps: []
 validation:
   last_result: pass
 project_hygiene:
   last_result: pass
 next_step:
-  recommended: 2
-  title: Verifiera mått och färger
-  reason: Utskriftens skala och färgkoderna är inte bekräftade.
+  recommended: 5
+  title: Release
+  reason: Användaren har valt bort manuell provning (steg 2-3) och plattformar i steg
+    4 är inte beställda.

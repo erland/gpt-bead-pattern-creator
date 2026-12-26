@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["contract_version", "tools"],
+  "properties": {
+    "contract_version": {"const": 1},
+    "schema": {"type": "string"},
+    "tools": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "type", "requirement", "purpose", "script", "runtime_fallback"],
+        "properties": {
+          "id": {"type": "string"},
+          "type": {"const": "script"},
+          "requirement": {"enum": ["required", "optional"]},
+          "purpose": {"type": "string"},
+          "script": {"type": "string"},
+          "runtime_fallback": {"enum": ["block", "manual"]}
+        }
+      }
+    }
+  }
+}

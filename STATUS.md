@@ -1,6 +1,5 @@
 # Status
 
-Steg 1 är klart.
+Projektet är redo för release enligt de strukturella kontrollerna (lint, tester, hygien, bygge, distributionsvalidering). CI kör dem vid varje push.
 
-Verifierat: 6 enhetstester, sex distributioner byggda och validerade, engine-paketets självtest.
-Inte verifierat: GPT-beteendet i någon värdmiljö, utskrift mot riktig platta, skärmfärgernas riktighet, GitHub Actions.
+Manuell provning har valts bort av ägaren. Därför är detta **inte verifierat**: GPT-beteendet i någon värdmiljö, utskriftsskalan mot en riktig platta och skärmfärgernas riktighet.

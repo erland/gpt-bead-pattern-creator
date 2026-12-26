@@ -157,14 +157,7 @@ skills:
     references:
     - docs/third-party-licenses.md
     assets: []
-capabilities:
-  contract_version: 1
-  requirements:
-    code_execution:
-      level: required
-    filesystem:
-      read: required
-      write: required
+  schema: schemas/skill-contract.schema.json
 tools:
   contract_version: 1
   tools:
@@ -177,6 +170,7 @@ tools:
     mutates_workspace: true
     working_directory: workspace
     runtime_fallback: block
+  schema: schemas/tool-contract.schema.json
 engine:
   enabled: true
   resources:
@@ -239,3 +233,9 @@ build:
   build_claude_plugin_zip: true
 knowledge_architecture:
   canonical_root: knowledge
+testing:
+  command: python -m pytest -q tests
+model_robustness:
+  level: guided
+  separate_model_instructions: false
+  prefer_deterministic_validation: true

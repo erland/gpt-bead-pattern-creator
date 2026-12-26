@@ -24,3 +24,7 @@ Färgdata och licens: `docs/third-party-licenses.md`.
 
 - Claude Projects-paketet innehåller bara instruktionen; ladda upp `scripts/make_pattern.py` och `scripts/hama_palette.py` själv om projektet kan köra kod.
 - Övriga paket innehåller skripten, men kräver att värdmiljön kan köra Python med Pillow och reportlab. Detta är inte testat i någon värdmiljö ännu.
+
+## Release
+
+Publicera en GitHub Release med tagg `vX.Y.Z` (från en commit som innehåller workflow-filerna). `release.yml` bygger då alla distributioner och bifogar dem till releasen.
