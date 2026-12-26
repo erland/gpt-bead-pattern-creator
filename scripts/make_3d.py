@@ -190,7 +190,11 @@ def build_box(model: dict) -> dict:
 
 
 def build_pyramid(model: dict) -> dict:
-    """Stepped roof: square-ish rings glued on top of each other, largest at the bottom."""
+    """Stepped roof of stacked rings, or four flat triangles with "style": "smooth"."""
+    if model.get("style", "stepped") == "smooth":
+        return build_smooth_pyramid(model)
+    if model.get("style", "stepped") != "stepped":
+        raise ValueError("style måste vara stepped eller smooth.")
     w = check_size("width", model.get("width"))
     d = check_size("depth", model.get("depth", w))
     step = check_size("step_height", model.get("step_height", 2), 1, 3)
@@ -205,6 +209,30 @@ def build_pyramid(model: dict) -> dict:
             parts[f"layer_{number}"] = dict(ring)
         w, d = w - 2, d - 2
     return parts
+
+
+def build_smooth_pyramid(model: dict) -> dict:
+    """Four flat triangles. The two narrow ones sit between the two wide ones."""
+    w = check_size("width", model.get("width"))
+    if model.get("depth", w) != w:
+        raise ValueError("Ett slätt pyramidtak måste vara kvadratiskt (depth = width).")
+    step = check_size("step_height", model.get("step_height", 2), 2, 3)  # 1 would lie flat
+    code = colour(model, "roof")
+    model.update(width=w, depth=w, step_height=step)
+
+    def triangle(base: int) -> dict:
+        rows = step * ((base + 1) // 2)
+        if rows > BOARD:
+            raise ValueError(f"Takets trianglar blir {rows} rutor höga; minska width eller step_height.")
+        cells = {}
+        for i in range(rows):  # i counts from the bottom
+            inset = i // step
+            for c in range(inset, base - inset):
+                cells[(c, rows - 1 - i)] = code
+        return cells
+
+    wide, narrow = triangle(w), triangle(w - 2)
+    return {"wide_1": wide, "wide_2": dict(wide), "narrow_1": narrow, "narrow_2": dict(narrow)}
 
 
 def pack(parts: list) -> list:
@@ -224,7 +252,12 @@ def pack(parts: list) -> list:
 
 
 def part_name(key: str) -> str:
-    return f"Lager {key.split('_')[1]} (1 = underst)" if key.startswith("layer_") else NAMES[key]
+    kind, _, number = key.partition("_")
+    if kind == "layer":
+        return f"Lager {number} (1 = underst)"
+    if kind in ("wide", "narrow"):
+        return f"{'Bred' if kind == 'wide' else 'Smal'} triangel {number}"
+    return NAMES[key]
 
 
 def pages(model: dict, parts: dict) -> list:
@@ -232,7 +265,7 @@ def pages(model: dict, parts: dict) -> list:
     if model["type"] != "pyramid":
         return [(part_name(k), p) for k, p in parts.items()]
     boards = pack(list(parts.values()))
-    return [(f"Takets lager, platta {n} av {len(boards)}", b) for n, b in enumerate(boards, 1)]
+    return [(f"Takets delar, platta {n} av {len(boards)}", b) for n, b in enumerate(boards, 1)]
 
 
 def build_cross(model: dict) -> dict:
@@ -287,6 +320,9 @@ STEPS = {
 
 
 def steps_for(model: dict) -> list[str]:
+    if model["type"] == "pyramid" and model.get("style") == "smooth":
+        return ["Prova ihop utan lim: de två smala trianglarna står mitt emot varandra, de breda täcker deras kanter.",
+                "Limma kanterna så att topparna möts, och ställ taket på tornet eller lådan."]
     extra = STEPS["lid"] if model["type"] == "box" and model.get("lid") else []
     steps = STEPS[model["type"]] + extra
     return [s.replace("step_height", str(model.get("step_height", 2))) for s in steps]

@@ -100,3 +100,15 @@ def test_assembly_voxels_match_the_parts(kind):
     voxels = m3.assembly.model_voxels(model, parts)
     owners = m3.shell_owners(11, 10, 8)
     assert set(owners) <= set(voxels)
+
+
+def test_smooth_pyramid(tmp_path):
+    for w in (6, 9, 14):
+        parts = m3.build_pyramid({"type": "pyramid", "width": w, "style": "smooth"})
+        assert len(parts) == 4 and all(m3.connected(p) for p in parts.values())
+        assert m3.extent(parts["wide_1"]) == (w, 2 * ((w + 1) // 2))
+        assert m3.extent(parts["narrow_1"])[0] == w - 2
+    spec = {"models": [{"type": "pyramid", "width": 9, "style": "smooth"}]}
+    assert m3.make(tmp_path / "a.pdf", 10, "Tak", spec)["beads"] > 0
+    with pytest.raises(ValueError, match="kvadratiskt"):
+        m3.build_pyramid({"type": "pyramid", "width": 9, "depth": 8, "style": "smooth"})

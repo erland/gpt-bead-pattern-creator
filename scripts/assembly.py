@@ -24,6 +24,17 @@ def model_voxels(model: dict, parts: dict) -> dict:
             voxels[(c - a, 0, height - 1 - r)] = code
         for (c, r), code in parts["part_2"].items():
             voxels[(0, c - b, height - 1 - r)] = code
+    elif kind == "pyramid" and model.get("style") == "smooth":
+        w, code = model["width"], next(iter(parts["wide_1"].values()))
+        rows = 1 + max(r for _, r in parts["wide_1"])
+        # Height of a sloped face with slant length "rows" over half the base.
+        levels = max(1, round(math.sqrt(rows ** 2 - (w / 2) ** 2)))
+        for z in range(levels):
+            inset = int(z * (w / 2) / levels)
+            for x in range(inset, w - inset):
+                for y in range(inset, w - inset):
+                    if min(x - inset, y - inset, w - 1 - inset - x, w - 1 - inset - y) == 0:
+                        voxels[(x, y, z)] = code
     elif kind == "pyramid":
         for index, key in enumerate(parts):
             inset = index // model["step_height"]

@@ -9,7 +9,7 @@ Delar pärlas platt, stryks var för sig och limmas ihop. Kör `scripts/make_3d.
    - **cross** (korsade delar): två platta figurer som skjuts ihop i kors. Träd, djur, raket, snöflinga.
    - **box**: låda, med eller utan löst lock.
    - **house**: väggar, botten och sadeltak.
-   - **pyramid**: trappat pyramidtak av lager, för torn och slott. Ställs på en `box` utan lock med samma mått.
+   - **pyramid**: trappat pyramidtak av lager, för torn och slott. Ställs på en `box` utan lock med samma mått. Med `"style": "smooth"` blir det i stället fyra släta trianglar (bara kvadratiskt, `step_height` 2 eller 3); standard `stepped` är stadigare och säkrare att få ihop.
    - Sätt ihop flera modeller i samma `models`-lista för till exempel slott (hus och torn) eller tåg (flera lådor). Beskriv själv hur de placeras.
 3. Går motivet inte att bygga så (rörliga delar, rundade former, fri skulptur): säg det och föreslå närmaste variant.
 4. Skriv specifikationen som JSON och kör skriptet. Ändra och kör igen om det säger ifrån.
