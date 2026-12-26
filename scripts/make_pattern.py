@@ -257,7 +257,7 @@ def write_pdf(out: Path, full, across: int, down: int, title: str, age: int, pit
         bead(pdf, left + 8 * mm, y - 1.5 * mm, code, symbols[code], 5 * mm)
         pdf.setFillColor(black)
         pdf.setFont("Helvetica", 10)
-        pdf.drawString(left + 20 * mm, y, code)
+        pdf.drawString(left + 20 * mm, y, code[1:])  # written "01" on Hama's chart
         pdf.drawString(left + 45 * mm, y, BY_CODE[code][1])
         pdf.drawRightString(left + 120 * mm, y, str(counts[code]))
     ruler(pdf, left, 18 * mm)

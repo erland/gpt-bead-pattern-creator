@@ -38,7 +38,7 @@ Rutnätet är JSON. `.` betyder tom pigg, övriga tecken står i `legend` med en
 {"legend": {"r": "H05", "w": "H01"}, "rows": [".rr.", "rwwr", ".rr."]}
 ```
 
-Vanliga koder: H01 vit, H02 cream, H03 gul, H04 orange, H05 röd, H06 rosa, H07 lila, H08 blå, H09 ljusblå, H10 grön, H11 ljusgrön, H12 brun, H17 grå, H18 svart, H21 ljusbrun, H27 beige.
+I skriptet skrivs koderna H01; Hamas färgkarta och PDF:en visar 01. Vanliga koder: H01 vit, H02 cream, H03 gul, H04 orange, H05 röd, H06 rosa, H07 lila, H08 blå, H09 ljusblå, H10 grön, H11 ljusgrön, H12 brun, H17 grå, H18 svart, H21 ljusbrun, H27 beige.
 
 - Har användaren bara vissa färger: lägg till `--colors H01,H05,H18`.
 - Andra piggavstånd, om utskriften inte passar plattan: `--pitch-mm`.

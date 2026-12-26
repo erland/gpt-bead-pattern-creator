@@ -8,5 +8,5 @@ Pärlmönsterskaparen gör ett pärlplattemönster utifrån ålder och en beskri
 - Antal och koder beräknas av kod, aldrig av språkmodellen.
 
 ## Öppet
-- Kontrollera färgkoder och namn mot Hama.
+- Koderna är kontrollerade mot Hamas färgkarta 99198 (2026). Engelska namn kommer från community-data; kartan har danska namn.
 - Verifiera piggavståndet (antaget 5,0 mm) mot en riktig platta.

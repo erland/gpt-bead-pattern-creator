@@ -3,6 +3,10 @@
 Screen colours are community measurements, not published by Hama.
 Source: maxcleme/beadcolors (MIT, Copyright (c) 2020 maxcleme), as compiled in
 craft-color-codes 1.1.0 by MakeBead. License text: docs/third-party-licenses.md
+
+Codes checked against Hama's colour chart 99198 (2026, https://hama.dk/pages/farvekort).
+H120-H122 were missing from the source; their screen colours are sampled from that chart.
+Codes not on the chart (H33, H39-H42, H57) are kept but never chosen automatically.
 """
 
 COLORS = [
@@ -37,7 +41,7 @@ COLORS = [
     ('H30', 'Burgundy', '#4E0C1B', True),
     ('H31', 'Turquoise', '#489AB9', True),
     ('H32', 'Neon Fuchsia', '#FF208D', False),
-    ('H33', 'Cerise', '#FF3956', True),
+    ('H33', 'Cerise', '#FF3956', False),
     ('H34', 'Neon Yellow', '#E5EF13', False),
     ('H35', 'Neon Red', '#FF2833', False),
     ('H36', 'Neon Blue', '#2353B0', False),
@@ -98,4 +102,7 @@ COLORS = [
     ('H117', 'Taupe Grey', '#777169', True),
     ('H118', 'Maroon Red', '#612932', True),
     ('H119', 'Sky Blue', '#4167B4', True),
+    ('H120', 'Dusty Blue', '#CCDFD9', True),
+    ('H121', 'Pink', '#CCDFD9', True),
+    ('H122', 'Curry Yellow', '#CCDFD9', True),
 ]
