@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["contract_version", "definitions"],
+  "properties": {
+    "contract_version": {"const": 1},
+    "schema": {"type": "string"},
+    "mode": {"type": "string"},
+    "definitions": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "description", "source", "scripts", "references", "assets"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[a-z0-9-]+$"},
+          "name": {"type": "string"},
+          "description": {"type": "string", "minLength": 10},
+          "source": {"type": "string"},
+          "scripts": {"type": "array", "items": {"type": "string"}},
+          "references": {"type": "array", "items": {"type": "string"}},
+          "assets": {"type": "array", "items": {"type": "string"}}
+        }
+      }
+    }
+  }
+}
