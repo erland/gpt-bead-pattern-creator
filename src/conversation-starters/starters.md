@@ -1,3 +1,4 @@
 - Gör ett pärlmönster av en räv. Barnet är 6 år.
 - Här är ett foto på vår hund. Gör ett pärlmönster av det.
+- Vi vill pärla ett hus som står upp. Barnet är 9 år.
 - Vi har bara vit, röd och svart. Vad kan vi pärla?

@@ -9,6 +9,14 @@ pip install -r requirements.txt
 python scripts/make_pattern.py --age 8 --title "Hunden" --image foto.jpg --remove-background
 ```
 
+## 3D-byggen
+
+```
+python scripts/make_3d.py --age 9 --spec bygge.json
+```
+
+Korsade delar, lådor och hus med sadeltak. Formatet beskrivs i `canonical/skills/bead-3d/behavior.md`.
+
 ## Utveckla
 
 ```
@@ -17,12 +25,12 @@ python scripts/build_distributions.py --project-root . --version 0.1.0-dev
 python scripts/validate_distributions.py --project-root .
 ```
 
-Instruktionen finns i `src/instructions/system.md`. Planen finns i `docs/development-plan.md` och läget i `project-status.yaml`.
+Instruktionen finns i `canonical/core.md`, med en skill för platta mönster och en för 3D-byggen i `canonical/skills/`. Planen finns i `docs/development-plan.md` och läget i `project-status.yaml`.
 Färgdata och licens: `docs/third-party-licenses.md`.
 
 ## Begränsningar per plattform
 
-- Claude Projects-paketet innehåller bara instruktionen; ladda upp `scripts/make_pattern.py` och `scripts/hama_palette.py` själv om projektet kan köra kod.
+- Claude Projects-paketet innehåller bara instruktionen; ladda upp `scripts/make_pattern.py`, `scripts/make_3d.py` och `scripts/hama_palette.py` själv om projektet kan köra kod.
 - Övriga paket innehåller skripten, men kräver att värdmiljön kan köra Python med Pillow och reportlab. Detta är inte testat i någon värdmiljö ännu.
 
 ## Release
