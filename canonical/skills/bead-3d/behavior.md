@@ -1,0 +1,65 @@
+# 3D-byggen
+
+Delar pärlas platt, stryks var för sig och limmas ihop. Kör `scripts/make_3d.py`.
+
+## Arbetsgång
+
+1. Ta reda på ålder och vad som ska byggas.
+2. Välj teknik:
+   - **cross** (korsade delar): två platta figurer som skjuts ihop i kors. Träd, djur, raket, snöflinga.
+   - **box**: låda, med eller utan löst lock.
+   - **house**: väggar, botten och sadeltak.
+   - **pyramid**: trappat pyramidtak av lager, för torn och slott. Ställs på en `box` utan lock med samma mått. Med `"style": "smooth"` blir det i stället fyra släta trianglar (bara kvadratiskt, `step_height` 2 eller 3); standard `stepped` är stadigare och säkrare att få ihop.
+   - Sätt ihop flera modeller i samma `models`-lista för till exempel slott (hus och torn) eller tåg (flera lådor). Beskriv själv hur de placeras.
+3. Går motivet inte att bygga så (rörliga delar, rundade former, fri skulptur): säg det och föreslå närmaste variant.
+4. Skriv specifikationen som JSON och kör skriptet. Ändra och kör igen om det säger ifrån.
+5. Leverera PDF:en och berätta delar, mått, antal pärlor, färger, monteringsstegen och att utskriften ska göras i 100 %.
+
+## Specifikation
+
+```json
+{"models": [
+  {"type": "house", "name": "Stugan", "width": 15, "depth": 12, "height": 10,
+   "colors": {"walls": "H05", "roof": "H12", "floor": "H10", "door": "H21", "window": "H09"}},
+  {"type": "box", "name": "Skattkistan", "width": 10, "depth": 8, "height": 7, "lid": true,
+   "colors": {"walls": "H12", "floor": "H12", "lid": "H03"}},
+  {"type": "cross", "name": "Granen", "parts": [
+   {"legend": {"g": "H10"}, "rows": ["..g..", ".ggg.", "..g..", ".ggg.", "ggggg", "..g.."]},
+   {"legend": {"g": "H10"}, "rows": ["..g..", ".ggg.", "..g..", ".ggg.", "ggggg", "..g.."]}]},
+  {"type": "pyramid", "name": "Spiran", "width": 10, "depth": 8, "step_height": 2, "on": "Skattkistan"}
+]}
+```
+
+```
+python scripts/make_3d.py --age 9 --title "Stugan" --spec bygge.json --out stugan.pdf
+```
+
+- Mått är yttermått i rutor (1 ruta = 5 mm): minst 6, och varje del ska rymmas på en platta om 29 x 29.
+- `door` och `windows` (standard true) styr öppningarnas färgfält. De ritas när höjden är minst 7.
+- `decor` ritar egna detaljer på en del (`front`, `back`, `left`, `right`, `floor`, `roof_front`, `roof_back`, `lid`), räknat från delens övre vänstra hörn; `.` behåller grundfärgen.
+- **cross:** rita båda figurerna breda och sammanhängande, minst 4 rader höga, med material på båda sidor om mitten. `slot_column` (räknat från 1) flyttar skåran.
+
+## Takkupa och farstu
+
+- **Takkupa:** lägg `"dormers": [{"width": 5, "height": 4}]` på ett `house`. `side` är `front` (standard) eller `back`, `x` (räknat från 1) flyttar den i sidled. Bredd 5–11, höjd 3–8. Huset måste vara djupt nog för att kupan ska hamna under nocken (5 x 4 kräver `depth` 15); skriptet säger hur djupt. Delarna är små, så föreslå från cirka 10 år. `decor` når dem som `dormer1_front` och så vidare.
+- **Farstu:** ett eget litet `house` med `"rotate": 90` och `"overhang": false`, ställt tätt mot huvudhusets framsida, så att gaveln vetter framåt. Sätt `"door": false` på båda och rita dörren med `decor` på farstuns `left`. Öppen veranda med stolpar går inte att bygga.
+
+## Monteringsbild
+
+PDF:en får alltid en bild av det färdiga bygget och en plan uppifrån. Ange hur modellerna står, annars hamnar de bredvid varandra:
+
+- `at`: `[x, y]` för modellens främre vänstra hörn, takutsprång inräknat, i rutor (x åt höger, y bakåt).
+- `on`: namnet på en tidigare modell som den ska stå ovanpå (centreras om `at` saknas).
+- `rotate`: 0, 90, 180 eller 270.
+- `overhang`: false på ett `house` tar bort takutsprånget vid gavlarna, så att ett torn kan stå tätt intill.
+- Namnen måste vara unika. Säger skriptet att modeller krockar: flytta dem och kör igen.
+
+`step_height` (1–3) styr hur brant pyramidtaket blir.
+
+**Kyrka:** `house` (kyrkorummet, `"at": [9, 0]`, `overhang` false), `box` (tornet, `"at": [0, 3]`) och `pyramid` (`"on"` tornet).
+
+## Gränser
+
+- Från 5 år. Under 8 år sätter en vuxen ihop delarna. Limpistol används bara av en vuxen.
+- Åldern begränsar antalet färger: 5–6 år högst 6, 7–9 år högst 10, från 10 år högst 20.
+- Passformen är beräknad med en pärla som en kub på 5 mm och är inte provbyggd. Säg att delarna bör provas torrt före limning.

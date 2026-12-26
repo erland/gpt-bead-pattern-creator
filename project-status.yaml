@@ -2,14 +2,17 @@ delivery:
   mode: github
 progress:
   current_step: 5
-  last_completed_step: 1
+  last_completed_step: 6
   completed_steps:
   - 1
+  - 6
   skipped_steps:
   - 2
   - 3
   - 4
-  inserted_steps: []
+  inserted_steps:
+  - 6
+  - 7
 validation:
   last_result: pass
 project_hygiene:

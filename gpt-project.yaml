@@ -9,11 +9,13 @@ development:
   plan: docs/development-plan.md
   status: project-status.yaml
 instructions:
-  canonical: src/instructions/system.md
+  mode: modular_skills
+  core: canonical/core.md
+  canonical: canonical/core.md
 structure:
   canonical_root: src
   instructions:
-    path: src/instructions
+    path: canonical
     required: true
   conversation_starters:
     path: src/conversation-starters
@@ -137,6 +139,12 @@ runtime:
           och beskrivning eller foto.
         references:
         - docs/third-party-licenses.md
+      - id: bead-3d
+        name: bead-3d
+        description: Gör delar för limmade 3D-byggen i Hama Midi (korsade delar, lådor,
+          hus och pyramidtak) som skalenlig PDF med monteringsbild.
+        references:
+        - docs/third-party-licenses.md
     validation:
       require_agents_md: true
       require_runtime_contract: true
@@ -150,14 +158,28 @@ skills:
     name: bead-pattern
     description: Gör pärlmönster för Hama Midi som skalenlig PDF utifrån ålder och
       beskrivning eller foto.
-    source: src/instructions/system.md
+    source: canonical/skills/bead-pattern/behavior.md
     scripts:
     - scripts/make_pattern.py
     - scripts/hama_palette.py
     references:
     - docs/third-party-licenses.md
     assets: []
+  - id: bead-3d
+    name: bead-3d
+    description: Gör delar för limmade 3D-byggen i Hama Midi (korsade delar, lådor,
+      hus och pyramidtak) som skalenlig PDF med monteringsbild.
+    source: canonical/skills/bead-3d/behavior.md
+    scripts:
+    - scripts/make_3d.py
+    - scripts/assembly.py
+    - scripts/make_pattern.py
+    - scripts/hama_palette.py
+    references:
+    - docs/third-party-licenses.md
+    assets: []
   schema: schemas/skill-contract.schema.json
+  resource_policy: explicit
 tools:
   contract_version: 1
   tools:
@@ -170,11 +192,22 @@ tools:
     mutates_workspace: true
     working_directory: workspace
     runtime_fallback: block
+  - id: make-3d
+    type: script
+    requirement: required
+    purpose: Skapa skalenliga delar och monteringssteg för 3D-byggen.
+    script: scripts/make_3d.py
+    deterministic: true
+    mutates_workspace: true
+    working_directory: workspace
+    runtime_fallback: block
   schema: schemas/tool-contract.schema.json
 engine:
   enabled: true
   resources:
   - scripts/make_pattern.py
+  - scripts/make_3d.py
+  - scripts/assembly.py
   - scripts/hama_palette.py
   - scripts/selftest.py
   - requirements.txt
