@@ -39,6 +39,11 @@ python scripts/make_3d.py --age 9 --title "Stugan" --spec bygge.json --out stuga
 - `decor` ritar egna detaljer på en del (`front`, `back`, `left`, `right`, `floor`, `roof_front`, `roof_back`, `lid`), räknat från delens övre vänstra hörn; `.` behåller grundfärgen.
 - **cross:** rita båda figurerna breda och sammanhängande, minst 4 rader höga, med material på båda sidor om mitten. `slot_column` (räknat från 1) flyttar skåran.
 
+## Takkupa och farstu
+
+- **Takkupa:** lägg `"dormers": [{"width": 5, "height": 4}]` på ett `house`. `side` är `front` (standard) eller `back`, `x` (räknat från 1) flyttar den i sidled. Bredd 5–11, höjd 3–8. Huset måste vara djupt nog för att kupan ska hamna under nocken (5 x 4 kräver `depth` 15); skriptet säger hur djupt. Delarna är små, så föreslå från cirka 10 år. `decor` når dem som `dormer1_front` och så vidare.
+- **Farstu:** ett eget litet `house` med `"rotate": 90` och `"overhang": false`, ställt tätt mot huvudhusets framsida, så att gaveln vetter framåt. Sätt `"door": false` på båda och rita dörren med `decor` på farstuns `left`. Öppen veranda med stolpar går inte att bygga.
+
 ## Monteringsbild
 
 PDF:en får alltid en bild av det färdiga bygget och en plan uppifrån. Ange hur modellerna står, annars hamnar de bredvid varandra:

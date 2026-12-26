@@ -112,3 +112,22 @@ def test_smooth_pyramid(tmp_path):
     assert m3.make(tmp_path / "a.pdf", 10, "Tak", spec)["beads"] > 0
     with pytest.raises(ValueError, match="kvadratiskt"):
         m3.build_pyramid({"type": "pyramid", "width": 9, "depth": 8, "style": "smooth"})
+
+
+def test_dormer_parts_and_assembly(tmp_path):
+    for dw, dh, side in ((5, 3, "front"), (5, 4, "back"), (7, 5, "front")):
+        model = {"type": "house", "width": 21, "depth": 21, "height": 10, "dormers": [{"width": dw, "height": dh, "side": side}]}
+        parts = m3.build_box(model)
+        dormer = {k: v for k, v in parts.items() if k.startswith("dormer1_")}
+        assert len(dormer) == 5 and all(m3.connected(p) for p in dormer.values())
+        plain = m3.build_box({"type": "house", "width": 21, "depth": 21, "height": 10})
+        base = set(m3.assembly.model_voxels({"type": "house", "width": 21, "depth": 21, "height": 10}, plain))
+        extra = m3.assembly.dormer_voxels(model["dormers_placed"][0], parts, "dormer1", 21, 10)
+        assert not base & set(extra)  # rests on the roof, never inside it
+    spec = {"models": [{"type": "house", "width": 17, "depth": 16, "height": 10, "dormers": [{}]}]}
+    assert m3.make(tmp_path / "a.pdf", 10, "Kupa", spec)["beads"] > 0
+
+
+def test_dormer_needs_a_deep_enough_house():
+    with pytest.raises(ValueError, match="minst 15"):
+        m3.build_box({"type": "house", "width": 17, "depth": 12, "height": 10, "dormers": [{}]})

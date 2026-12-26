@@ -59,9 +59,33 @@ def model_voxels(model: dict, parts: dict) -> dict:
                     z = h + k
                     voxels[(x, k - 1, z)] = roof
                     voxels[(x, d - k, z)] = roof
+        for number, dormer in enumerate(model.get("dormers_placed") or [], 1):
+            voxels.update(dormer_voxels(dormer, parts, f"dormer{number}", d, h))
         if "lid" in parts:
             for (c, r), code in parts["lid"].items():
                 voxels[(c, d - 1 - r, h)] = code
+    return voxels
+
+
+def dormer_voxels(dormer: dict, parts: dict, prefix: str, d: int, h: int) -> dict:
+    """The dormer's front is at the eave; its base sits just above the stepped main roof."""
+    x0, dw, dh = dormer["x"], dormer["width"], dormer["height"]
+    gable = (dw + 1) // 2
+    base = h + 2
+    voxels = {}
+    for (c, r), code in parts[f"{prefix}_front"].items():
+        voxels[(x0 + c, 0, base + dh + gable - 1 - r)] = code
+    wall = next(iter(parts[f"{prefix}_side_right"].values()))
+    for y in range(1, dh):
+        for z in range(base + y, base + dh):
+            voxels[(x0, y, z)] = voxels[(x0 + dw - 1, y, z)] = wall
+    roof = next(iter(parts[f"{prefix}_roof_left"].values()))
+    for k in range(gable + 1):
+        z = base + dh - 1 + k
+        for y in range(0, z - h - 1):
+            voxels[(x0 + k - 1, y, z)] = voxels[(x0 + dw - k, y, z)] = roof
+    if dormer["side"] == "back":
+        voxels = {(x, d - 1 - y, z): v for (x, y, z), v in voxels.items()}
     return voxels
 
 

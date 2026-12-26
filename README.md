@@ -15,7 +15,7 @@ python scripts/make_pattern.py --age 8 --title "Hunden" --image foto.jpg --remov
 python scripts/make_3d.py --age 9 --spec bygge.json
 ```
 
-Korsade delar, lådor, hus med sadeltak och pyramidtak (trappat eller slätt), med monteringsbild. Formatet beskrivs i `canonical/skills/bead-3d/behavior.md`.
+Korsade delar, lådor, hus med sadeltak och pyramidtak (trappat eller slätt), takkupor och farstu, med monteringsbild. Formatet beskrivs i `canonical/skills/bead-3d/behavior.md`.
 
 ## Utveckla
 

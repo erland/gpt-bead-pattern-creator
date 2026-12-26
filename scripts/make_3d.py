@@ -148,6 +148,54 @@ def apply_decor(model: dict, parts: dict) -> None:
                 parts[face][(c, r)] = legend[char]
 
 
+def add_dormers(model: dict, parts: dict, w: int, d: int, h: int) -> None:
+    """Dormers glued on the sloped roof. Both roofs slope 45 degrees, so the sides are stepped triangles."""
+    used: dict = {}
+    placed = []
+    for number, dormer in enumerate(model.get("dormers") or [], 1):
+        side = dormer.get("side", "front")
+        if side not in ("front", "back"):
+            raise ValueError("Takkupans side måste vara front eller back.")
+        dw = check_size("takkupans width", dormer.get("width", 5), 5, 11)
+        dh = check_size("takkupans height", dormer.get("height", 4), 3, 8)
+        gable = (dw + 1) // 2
+        need = 2 * (dh + gable + 1) - 1
+        if need > d:
+            raise ValueError(f"Takkupan får inte plats under nocken: depth måste vara minst {need}, "
+                             "eller gör kupan lägre eller smalare.")
+        # "x" is the leftmost column of the dormer counted from 1, seen from the front of the house.
+        x0 = dormer["x"] - 1 if "x" in dormer else (w - dw) // 2
+        if not 1 <= x0 <= w - 1 - dw:
+            raise ValueError("Takkupan måste ligga minst en ruta in från gavlarna.")
+        columns = set(range(x0 - 1, x0 + dw + 1))
+        if used.setdefault(side, set()) & columns:
+            raise ValueError("Takkuporna sitter för nära varandra.")
+        used[side] |= columns
+
+        walls, roof = colour(model, "walls"), colour(model, "roof")
+        front = {(c, r + gable): walls for c in range(dw) for r in range(dh)}
+        for k in range(gable):
+            for c in range(k, dw - k):
+                front[(c, gable - 1 - k)] = walls
+        if model.get("windows", True):
+            rect(front, (dw - 3) // 2, gable, 3, dh - 1, colour(model, "window"))
+        # Cheeks: column j steps back one row and starts one row higher, following the main roof.
+        cheek = {(j, r): walls for j in range(dh - 1) for r in range(dh - 1 - j)}
+        prefix = f"dormer{number}"
+        parts[f"{prefix}_front"] = front
+        parts[f"{prefix}_side_left"] = {(dh - 2 - c, r): v for (c, r), v in cheek.items()}  # front edge to the right
+        parts[f"{prefix}_side_right"] = dict(cheek)
+        slope = round(dw * ROOF_SLOPE) + 1
+        for name, rows, mirrored in (("roof_left", slope + 1, True), ("roof_right", slope, False)):
+            lengths = [dh + 1 + round(u * ROOF_SLOPE) for u in range(rows)]  # u counts from the eave
+            longest = max(lengths)
+            parts[f"{prefix}_{name}"] = {
+                (longest - 1 - c if mirrored else c, rows - 1 - u): roof
+                for u, length in enumerate(lengths) for c in range(length)}
+        placed.append({"x": x0, "width": dw, "height": dh, "side": side})
+    model["dormers_placed"] = placed
+
+
 def build_box(model: dict) -> dict:
     house = model["type"] == "house"
     w = check_size("width", model.get("width"), high=BOARD - 2 if house else BOARD)
@@ -181,6 +229,10 @@ def build_box(model: dict) -> dict:
         roof_width = w + 2 if model.get("overhang", True) else w
         for name, rows in (("roof_front", length + 1), ("roof_back", length)):
             parts[name] = {(c, r): roof for c in range(roof_width) for r in range(rows)}
+        if model.get("dormers"):
+            add_dormers(model, parts, w, d, h)
+    elif model.get("dormers"):
+        raise ValueError("Takkupor kan bara sitta på ett house.")
     elif model.get("lid"):
         lid = colour(model, "lid")
         parts["lid"] = {(c, r): lid for c in range(w) for r in range(d)}
@@ -253,6 +305,10 @@ def pack(parts: list) -> list:
 
 def part_name(key: str) -> str:
     kind, _, number = key.partition("_")
+    if kind.startswith("dormer"):
+        names = {"front": "framsida", "side_left": "vänster sida", "side_right": "höger sida",
+                 "roof_left": "vänster tak", "roof_right": "höger tak"}
+        return f"Takkupa {kind[6:]}: {names[number]}"
     if kind == "layer":
         return f"Lager {number} (1 = underst)"
     if kind in ("wide", "narrow"):
@@ -324,6 +380,10 @@ def steps_for(model: dict) -> list[str]:
         return ["Prova ihop utan lim: de två smala trianglarna står mitt emot varandra, de breda täcker deras kanter.",
                 "Limma kanterna så att topparna möts, och ställ taket på tornet eller lådan."]
     extra = STEPS["lid"] if model["type"] == "box" and model.get("lid") else []
+    if model.get("dormers"):
+        extra = extra + [
+            "Takkupan: limma de trekantiga sidorna bakom framsidan, med den trappade kanten nedåt.",
+            "Limma kupan på huvudtaket. Lägg sedan på kupans två takbitar, snedkanten mot huvudtaket."]
     steps = STEPS[model["type"]] + extra
     return [s.replace("step_height", str(model.get("step_height", 2))) for s in steps]
 
