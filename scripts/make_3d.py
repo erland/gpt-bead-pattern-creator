@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Make 1:1 scale PDF parts for glued 3D models in Hama Midi: crossed parts, boxes, houses, pyramid roofs.
+"""Make 1:1 scale PDF parts for glued 3D models in Hama Midi: crossed parts, boxes, houses, roofs, finials.
 
 One bead is treated as a 5 mm cube, so a flat part is one unit thick.
 Input (--spec) is JSON:
@@ -12,10 +12,13 @@ Input (--spec) is JSON:
        "colors": {"walls": "H08", "floor": "H08", "lid": "H03"}},
       {"type": "cross", "name": "Granen",
        "parts": [{"legend": {"g": "H10"}, "rows": [...]}, {"legend": {"g": "H10"}, "rows": [...]}]},
-      {"type": "pyramid", "name": "Tornspiran", "width": 9, "step_height": 2, "on": "Tornet"}
+      {"type": "pyramid", "name": "Tornspiran", "width": 9, "step_height": 2, "on": "Tornet"},
+      {"type": "finial", "name": "Korset", "size": 5, "weathercock": false, "on": "Tornspiran"}
     ]}
 Placement for the assembly picture: "at": [x, y] (front left corner), "on": "<name>", "rotate": 90.
-A house takes "overhang": false for a roof that ends at the gables.
+A house takes "overhang": false for a roof that ends at the gables, and has no floor unless "floor": true.
+A house also takes "turret": {"size": 6, "height": 6} for a ridge turret with spire and cross.
+A box takes "floor": false, and "cornice": 1 (with "lid") for a lid that sticks out around the walls.
 Sizes are outer sizes in beads. Decor rows are drawn from the top left of a part; "." keeps the base colour.
 """
 from __future__ import annotations
@@ -40,7 +43,8 @@ from make_pattern import (BOARD, BY_CODE, PITCH_MM, SYMBOLS, available, bead,  #
 
 MIN_SIZE = 6
 MAX_SIZE = 2 * BOARD  # a part may span two joined boards in each direction
-DEFAULTS = {"walls": "H05", "roof": "H12", "floor": "H10", "door": "H21", "window": "H09", "lid": "H03"}
+DEFAULTS = {"walls": "H05", "roof": "H12", "floor": "H10", "door": "H21", "window": "H09", "lid": "H03", "finial": "H03",
+            "turret": "H18", "spire": "H18"}
 ROOF_SLOPE = 0.7071  # half the depth on a 45 degree slope: depth / 2 * sqrt(2)
 
 
@@ -64,18 +68,18 @@ def finger(i: int, n: int) -> bool:
     return (min(i, n - 1 - i) // 2) % 2 == 0
 
 
-def shell_owners(w: int, d: int, h: int) -> dict:
+def shell_owners(w: int, d: int, h: int, floor: bool = True) -> dict:
     """Give every outer voxel of an open-topped box to exactly one face. Front is y=0."""
     owners = {}
     for x in range(w):
         for y in range(d):
             for z in range(h):
                 xs, ys = x in (0, w - 1), y in (0, d - 1)
-                if not (xs or ys or z == 0):
+                if not (xs or ys or (floor and z == 0)):
                     continue
                 side = "left" if x == 0 else "right"
                 end = "front" if y == 0 else "back"
-                if z == 0:
+                if floor and z == 0:
                     if xs and not ys:
                         face = "floor" if finger(y - 1, d - 2) else side
                     elif ys and not xs:
@@ -83,7 +87,7 @@ def shell_owners(w: int, d: int, h: int) -> dict:
                     else:
                         face = "floor"
                 elif xs and ys:
-                    face = end if finger(z - 1, h - 1) else side
+                    face = end if finger(z - floor, h - floor) else side
                 else:
                     face = end if ys else side
                 owners[(x, y, z)] = face
@@ -121,7 +125,8 @@ def add_openings(model: dict, parts: dict, w: int, d: int, h: int, top: int) -> 
     wall_top = top - h  # first row of the rectangular wall on tall parts
     if model.get("door", True) and h >= 7:
         dw, dh = 3 if w < 12 else 4, min(h - 2, 7)
-        rect(parts["front"], (w - dw) // 2, top - 1 - dh, dw, dh, colour(model, "door"))
+        ground = 1 if model["floor"] else 0
+        rect(parts["front"], (w - dw) // 2, top - ground - dh, dw, dh + 1 - ground, colour(model, "door"))
     if not model.get("windows", True) or h < 7:
         return
     glass = colour(model, "window")
@@ -207,12 +212,20 @@ def build_box(model: dict) -> dict:
     gable = (d + 1) // 2 if house else 0
     if h + gable > MAX_SIZE:
         raise ValueError(f"Gaveln blir {h + gable} rutor hög; högst {MAX_SIZE} (två hopsatta plattor).")
-    owners = shell_owners(w, d, h)
+    floor = bool(model.get("floor", not house))
+    model["floor"] = floor
+    cornice = model.get("cornice", 0)
+    if cornice:
+        if house or not model.get("lid"):
+            raise ValueError("cornice kräver en box med lid.")
+        check_size("cornice", cornice, 1, 2)
+        check_size("lockets bredd", max(w, d) + 2 * cornice, high=MAX_SIZE)
+    owners = shell_owners(w, d, h, floor)
     for k in range(gable):
         for y in range(k, d - k):
             owners[(0, y, h + k)] = "left"
             owners[(w - 1, y, h + k)] = "right"
-    parts = {f: {} for f in ("front", "back", "left", "right", "floor")}
+    parts = {f: {} for f in ("front", "back", "left", "right", "floor") if floor or f != "floor"}
     base = {f: colour(model, "floor" if f == "floor" else "walls") for f in parts}
     for (x, y, z), face in owners.items():
         top = h + gable if face in ("left", "right") else h
@@ -234,14 +247,81 @@ def build_box(model: dict) -> dict:
             parts[name] = {(c, r): roof for c in range(roof_width) for r in range(rows)}
         if model.get("dormers"):
             add_dormers(model, parts, w, d, h)
-    elif model.get("dormers"):
-        raise ValueError("Takkupor kan bara sitta på ett house.")
+        if model.get("turret"):
+            add_turret(model, parts, w, d)
+    elif model.get("dormers") or model.get("turret"):
+        raise ValueError("Takkupor och takryttare kan bara sitta på ett house.")
     elif model.get("lid"):
         lid = colour(model, "lid")
-        parts["lid"] = {(c, r): lid for c in range(w) for r in range(d)}
+        parts["lid"] = {(c, r): lid for c in range(w + 2 * cornice) for r in range(d + 2 * cornice)}
         parts["lid_rim"] = {(c, r): lid for c in range(w - 2) for r in range(d - 2)}
     apply_decor(model, parts)
     return parts
+
+
+def rings(w: int, d: int, step: int, code: str) -> dict:
+    """Layers of a stepped roof, bottom first. A single bead cannot be ironed, so it stops before that."""
+    parts = {}
+    number = 0
+    while min(w, d) > 1:
+        ring = {(c, r): code for c in range(w) for r in range(d) if min(c, r, w - 1 - c, d - 1 - r) < 2}
+        for _ in range(step):
+            number += 1
+            parts[f"layer_{number}"] = dict(ring)
+        w, d = w - 2, d - 2
+    return parts
+
+
+def finial_parts(size: int, cross: bool, weathercock: bool, code: str) -> dict:
+    """A ball with a cross: one full silhouette and two half balls glued across it."""
+    if size not in (5, 7):
+        raise ValueError("Kulans size måste vara 5 eller 7.")
+    mid = size // 2
+    ball = {(c, r) for c in range(size) for r in range(size)
+            if (c - mid) ** 2 + (r - mid) ** 2 <= mid * mid + mid - 1}
+    top: list = []
+    if weathercock:
+        top += [{mid - 2, mid + 1, mid + 2}, {mid - 2, mid - 1, mid, mid + 1}, {mid - 1, mid}, {mid}]
+    if cross:
+        top += [{mid}, set(range(size)), {mid}, {mid}, {mid}]
+    main = {(c, r): code for r, columns in enumerate(top) for c in columns}
+    main.update({(c, r + len(top)): code for c, r in ball})
+    half = {(c, r): code for c, r in ball if c < mid}
+    return {"main": main, "half_1": half, "half_2": dict(half)}
+
+
+def build_finial(model: dict) -> dict:
+    size = model.get("size", 5)
+    model["size"] = size
+    return finial_parts(size, model.get("cross", True), bool(model.get("weathercock")), colour(model, "finial"))
+
+
+def add_turret(model: dict, parts: dict, w: int, d: int) -> None:
+    """A small square turret astride the ridge: two walls have a V cut that sits on the 45 degree roof."""
+    turret = dict(model["turret"])
+    size = check_size("takryttarens size", turret.get("size", 6), 5, 9)
+    height = check_size("takryttarens height", turret.get("height", 6), 4, 12)
+    if size > d - 2:
+        raise ValueError("Takryttaren är för bred för taket.")
+    x0 = turret["x"] - 1 if "x" in turret else (w - size) // 2
+    if not 0 <= x0 <= w - size:
+        raise ValueError("Takryttaren måste stå inom husets bredd.")
+    step = check_size("spire_step", turret.get("spire_step", 2), 1, 3)
+    cut = (size - 1) // 2  # how far the roof drops from the ridge to the turret's outer walls
+    total = height + cut
+    walls = colour(model, "turret")
+    faces: dict = {f: {} for f in ("front", "back", "left", "right")}
+    for (x, y, z), face in shell_owners(size, size, total, floor=False).items():
+        if z >= min(y, size - 1 - y):
+            faces[face][to_2d(face, x, y, z, size, size, total)] = walls
+    parts.update({f"turret_{face}": cells for face, cells in faces.items()})
+    spire = rings(size, size, step, colour(model, "spire"))
+    parts.update({f"turret_{key}": cells for key, cells in spire.items()})
+    cross, cock = turret.get("cross", True), bool(turret.get("weathercock"))
+    if cross or cock:
+        finial = finial_parts(5, cross, cock, colour(model, "finial"))
+        parts.update({f"turret_finial_{key}": cells for key, cells in finial.items()})
+    model["turret_placed"] = {"x": x0, "size": size, "height": height, "step": step, "cut": cut}
 
 
 def build_pyramid(model: dict) -> dict:
@@ -255,15 +335,7 @@ def build_pyramid(model: dict) -> dict:
     step = check_size("step_height", model.get("step_height", 2), 1, 3)
     code = colour(model, "roof")
     model.update(width=w, depth=d, step_height=step)
-    parts = {}
-    number = 0
-    while min(w, d) > 1:  # a single bead cannot be ironed on its own
-        ring = {(c, r): code for c in range(w) for r in range(d) if min(c, r, w - 1 - c, d - 1 - r) < 2}
-        for _ in range(step):
-            number += 1
-            parts[f"layer_{number}"] = dict(ring)
-        w, d = w - 2, d - 2
-    return parts
+    return rings(w, d, step, code)
 
 
 def build_smooth_pyramid(model: dict) -> dict:
@@ -307,6 +379,14 @@ def pack(parts: list) -> list:
 
 
 def part_name(key: str) -> str:
+    finial = {"main": "kula och kors", "half_1": "halv kula 1", "half_2": "halv kula 2"}
+    if key in finial:
+        return finial[key].capitalize()
+    if key.startswith("turret_finial_"):
+        return f"Takryttaren: {finial[key.removeprefix('turret_finial_')]}"
+    if key.startswith("turret_"):
+        rest = key.removeprefix("turret_")
+        return "Takryttaren: " + (NAMES[rest].lower() if rest in NAMES else part_name(rest).lower())
     kind, _, number = key.partition("_")
     if kind.startswith("dormer"):
         names = {"front": "framsida", "side_left": "vänster sida", "side_right": "höger sida",
@@ -321,10 +401,18 @@ def part_name(key: str) -> str:
 
 def pages(model: dict, parts: dict) -> list:
     """(heading, cells) for every board page of a model."""
-    if model["type"] != "pyramid":
-        return [(part_name(k), p) for k, p in parts.items()]
-    boards = pack(list(parts.values()))
-    return [(f"Takets delar, platta {n} av {len(boards)}", b) for n, b in enumerate(boards, 1)]
+    if model["type"] == "pyramid":
+        small, heading = dict(parts), "Takets delar"
+    elif model["type"] == "finial":
+        small, heading = dict(parts), "Kulans delar"
+    else:
+        small = {k: p for k, p in parts.items() if k.startswith("turret_")}
+        heading = "Takryttarens delar"
+    result = [(part_name(k), p) for k, p in parts.items() if k not in small]
+    if small:
+        boards = pack(list(small.values()))
+        result += [(f"{heading}, platta {n} av {len(boards)}", b) for n, b in enumerate(boards, 1)]
+    return result
 
 
 def tiles(part: dict) -> list:
@@ -382,12 +470,14 @@ NAMES = {"front": "Framsida", "back": "Baksida", "left": "Vänster gavel/sida", 
          "floor": "Botten", "roof_front": "Tak fram", "roof_back": "Tak bak", "lid": "Lock",
          "lid_rim": "Lockets innerkant", "part_1": "Del 1 (skåra uppifrån)", "part_2": "Del 2 (skåra nedifrån)"}
 STEPS = {
-    "house": ["Limma fram- och baksidan mot botten så att tapparna greppar i varandra.",
-              "Limma dit gavlarna. Spetsen ska vara uppåt.",
+    "house": ["Ställ fram- och baksidan upp på ett plant bord.",
+              "Limma dit gavlarna så att tapparna greppar i varandra. Spetsen ska vara uppåt.",
               "Limma Tak bak (den kortare) mot gavlarnas trappsteg, med nederkanten i höjd med väggens överkant.",
               "Limma Tak fram. Den går omlott över Tak bak i nocken."],
-    "box": ["Limma fram- och baksidan mot botten så att tapparna greppar i varandra.",
-            "Limma dit sidorna."],
+    "box": ["Ställ fram- och baksidan upp på ett plant bord.",
+            "Limma dit sidorna så att tapparna greppar i varandra."],
+    "finial": ["Limma en halv kula på var sida om kulan, tvärs emot, så att den blir rund runt om.",
+               "Limma fast korset mitt på toppen."],
     "lid": ["Limma innerkanten mitt under locket. Locket ligger löst på lådan."],
     "pyramid": ["Limma lagren mitt på varandra, störst underst. Varje storlek finns step_height gånger.",
                 "Ställ eller limma taket ovanpå tornet eller lådan."],
@@ -405,7 +495,15 @@ def steps_for(model: dict) -> list[str]:
         extra = extra + [
             "Takkupan: limma de trekantiga sidorna bakom framsidan, med den trappade kanten nedåt.",
             "Limma kupan på huvudtaket. Lägg sedan på kupans två takbitar, snedkanten mot huvudtaket."]
-    steps = STEPS[model["type"]] + extra
+    if model.get("turret"):
+        extra = extra + [
+            "Takryttaren: limma ihop de fyra väggarna. De två med hack i nederkanten ska stå mitt emot varandra.",
+            "Ställ den grensle över nocken och limma. Lägg spirans lager ovanpå, störst underst.",
+            "Limma de halva kulorna tvärs på korset och ställ det överst."]
+    steps = list(STEPS[model["type"]])
+    if model.get("floor") and model["type"] in ("house", "box"):
+        steps.insert(1, "Limma väggarna mot botten.")
+    steps += extra
     return [s.replace("step_height", str(model.get("step_height", 2))) for s in steps]
 
 
@@ -510,7 +608,8 @@ def write_pdf(out: Path, built: list, title: str, age: int, pitch_mm: float) -> 
     return counts
 
 
-BUILDERS = {"cross": build_cross, "box": build_box, "house": build_box, "pyramid": build_pyramid}
+BUILDERS = {"cross": build_cross, "box": build_box, "house": build_box, "pyramid": build_pyramid,
+            "finial": build_finial}
 
 
 def make(out: Path, age: int, title: str, spec: dict, codes: list[str] | None = None,
@@ -525,7 +624,7 @@ def make(out: Path, age: int, title: str, spec: dict, codes: list[str] | None = 
     for number, model in enumerate(models, 1):
         kind = model.get("type")
         if kind not in BUILDERS:
-            raise ValueError("type måste vara cross, box, house eller pyramid.")
+            raise ValueError("type måste vara cross, box, house, pyramid eller finial.")
         model = {**model, "name": model.get("name") or f"Modell {number}"}
         built.append((model, BUILDERS[kind](model)))
     if len({m["name"] for m, _ in built}) != len(built):

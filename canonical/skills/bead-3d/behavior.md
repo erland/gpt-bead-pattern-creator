@@ -8,7 +8,7 @@ Delar pärlas platt, stryks var för sig och limmas ihop. Kör `scripts/make_3d.
 2. Välj teknik:
    - **cross** (korsade delar): två platta figurer som skjuts ihop i kors. Träd, djur, raket, snöflinga.
    - **box**: låda, med eller utan löst lock.
-   - **house**: väggar, botten och sadeltak.
+   - **house**: väggar och sadeltak, utan golv.
    - **pyramid**: trappat pyramidtak av lager, för torn och slott. Ställs på en `box` utan lock med samma mått. Med `"style": "smooth"` blir det i stället fyra släta trianglar (bara kvadratiskt, `step_height` 2 eller 3); standard `stepped` är stadigare och säkrare att få ihop.
    - Sätt ihop flera modeller i samma `models`-lista för till exempel slott (hus och torn) eller tåg (flera lådor). Beskriv själv hur de placeras.
 3. Går motivet inte att bygga så (rörliga delar, rundade former, fri skulptur): säg det och föreslå närmaste variant.
@@ -28,7 +28,7 @@ Delar pärlas platt, stryks var för sig och limmas ihop. Kör `scripts/make_3d.
 ```json
 {"models": [
   {"type": "house", "name": "Stugan", "width": 15, "depth": 12, "height": 10,
-   "colors": {"walls": "H05", "roof": "H12", "floor": "H10", "door": "H21", "window": "H09"}},
+   "colors": {"walls": "H05", "roof": "H12", "door": "H21", "window": "H09"}},
   {"type": "box", "name": "Skattkistan", "width": 10, "depth": 8, "height": 7, "lid": true,
    "colors": {"walls": "H12", "floor": "H12", "lid": "H03"}},
   {"type": "cross", "name": "Granen", "parts": [
@@ -44,8 +44,15 @@ python scripts/make_3d.py --age 9 --title "Stugan" --spec bygge.json --out stuga
 
 - Mått är yttermått i rutor (1 ruta = 5 mm): minst 6 och högst 58. En del som är större än 29 rutor delas över två hopsatta plattor; bygg långa byggnader i ett stycke, inte som flera hus efter varandra. Pyramidtak och `pyramid` är högst 29.
 - `door` och `windows` (standard true) styr öppningarnas färgfält. De ritas när höjden är minst 7.
-- `decor` ritar egna detaljer på en del (`front`, `back`, `left`, `right`, `floor`, `roof_front`, `roof_back`, `lid`), räknat från delens övre vänstra hörn; `.` behåller grundfärgen.
+- `decor` ritar egna detaljer på en del (`front`, `back`, `left`, `right`, `floor`, `roof_front`, `roof_back`, `lid`, `turret_front` och så vidare), räknat från delens övre vänstra hörn; `.` behåller grundfärgen.
 - **cross:** rita båda figurerna breda och sammanhängande, minst 4 rader höga, med material på båda sidor om mitten. `slot_column` (räknat från 1) flyttar skåran.
+
+## Golv, torntoppar och takryttare
+
+- **Golv:** hus byggs utan golv, så att man kan ställa saker inuti. `"floor": true` lägger till det. En `box` som föreställer en byggnad (ett torn) ska ha `"floor": false`; en ask eller kista behåller golvet.
+- **Kula och kors:** `{"type": "finial", "size": 5, "on": "<namn>"}`. `size` 5 eller 7 är kulans bredd, `"cross": false` ger bara kulan och `"weathercock": true` lägger till en tupp. Färg `colors.finial` (gul som standard; H61 guld om användaren har den). Den står stadigast på ett lock eller ett trappat tak, inte på ett slätt.
+- **Takryttare:** `"turret": {"size": 6, "height": 6}` på ett `house`. Den grenslar nocken och får spira, kula och kors. `size` 5–9, `height` 4–12 (höjd över nocken), `x` flyttar den längs taket, `spire_step` 1–3, `weathercock`, `"cross": false`. Färger `colors.turret`, `colors.spire`, `colors.finial`. Bygg den inte som en egen `box`.
+- **Torntopp med våningar:** en `box` per våning med `"lid": true` och `"cornice": 1` (list som sticker ut), varje smalare våning `"on"` den under, och överst `finial` eller `pyramid`.
 
 ## Takkupa och farstu
 
@@ -64,7 +71,7 @@ PDF:en får alltid en bild av det färdiga bygget och en plan uppifrån. Ange hu
 
 `step_height` (1–3) styr hur brant pyramidtaket blir.
 
-**Kyrka:** `house` (kyrkorummet, `"at": [9, 0]`, `overhang` false), `box` (tornet, `"at": [0, 3]`) och `pyramid` (`"on"` tornet).
+**Kyrka:** `house` (kyrkorummet, `"at": [9, 0]`, `overhang` false), `box` (tornet, `"at": [0, 3]`, `floor` false) och `pyramid` (`"on"` tornet). Har förlagan takryttare eller platta tornvåningar, se **Golv, torntoppar och takryttare**.
 
 ## Gränser
 

@@ -24,6 +24,8 @@ def model_voxels(model: dict, parts: dict) -> dict:
             voxels[(c - a, 0, height - 1 - r)] = code
         for (c, r), code in parts["part_2"].items():
             voxels[(0, c - b, height - 1 - r)] = code
+    elif kind == "finial":
+        voxels = finial_voxels(model["size"], parts["main"], parts["half_1"])
     elif kind == "pyramid" and model.get("style") == "smooth":
         w, code = model["width"], next(iter(parts["wide_1"].values()))
         rows = 1 + max(r for _, r in parts["wide_1"])
@@ -44,6 +46,8 @@ def model_voxels(model: dict, parts: dict) -> dict:
         w, d, h = model["width"], model["depth"], model["height"]
         gable = (d + 1) // 2 if kind == "house" else 0
         for face in ("front", "back", "left", "right", "floor"):
+            if face not in parts:
+                continue
             top = h + gable if face in ("left", "right") else h
             for (c, r), code in parts[face].items():
                 z = top - 1 - r
@@ -62,9 +66,49 @@ def model_voxels(model: dict, parts: dict) -> dict:
         for number, dormer in enumerate(model.get("dormers_placed") or [], 1):
             voxels.update(dormer_voxels(dormer, parts, f"dormer{number}", d, h))
         if "lid" in parts:
+            over = model.get("cornice", 0)
             for (c, r), code in parts["lid"].items():
-                voxels[(c, d - 1 - r, h)] = code
+                voxels[(c - over, d - 1 + over - r, h)] = code
+        if model.get("turret_placed"):
+            turret_voxels(model["turret_placed"], parts, voxels, d)
     return voxels
+
+
+def finial_voxels(size: int, main: dict, half: dict) -> dict:
+    """The full silhouette faces front; the two half balls point to the front and the back."""
+    mid = size // 2
+    height = 1 + max(r for _, r in main)
+    voxels = {(c, mid, height - 1 - r): code for (c, r), code in main.items()}
+    ball_top = height - size
+    for (c, r), code in half.items():
+        z = height - 1 - (ball_top + r)
+        voxels[(mid, c, z)] = voxels[(mid, size - 1 - c, z)] = code
+    return voxels
+
+
+def turret_voxels(turret: dict, parts: dict, voxels: dict, d: int) -> None:
+    """Add the ridge turret to the house. Its cut walls straddle the ridge, so the roof wins overlaps."""
+    size, x0 = turret["size"], turret["x"]
+    ridge = max(z for _, _, z in voxels)
+    base = ridge + 1 - turret["cut"]
+    top = turret["height"] + turret["cut"]
+    y0 = (d - size) // 2
+    for face in ("front", "back", "left", "right"):
+        for (c, r), code in parts[f"turret_{face}"].items():
+            x, y = {"front": (c, 0), "back": (size - 1 - c, size - 1), "left": (0, size - 1 - c),
+                    "right": (size - 1, c)}[face]
+            voxels.setdefault((x0 + x, y0 + y, base + top - 1 - r), code)
+    level, inset = base + top, 0
+    layers = [k for k in parts if k.startswith("turret_layer_")]
+    for index, key in enumerate(layers):
+        inset = index // turret["step"]
+        for (c, r), code in parts[key].items():
+            voxels[(x0 + inset + c, y0 + inset + r, level)] = code
+        level += 1
+    if "turret_finial_main" in parts:
+        shift = (size - 5) // 2
+        for (x, y, z), code in finial_voxels(5, parts["turret_finial_main"], parts["turret_finial_half_1"]).items():
+            voxels[(x0 + shift + x, y0 + shift + y, level + z)] = code
 
 
 def dormer_voxels(dormer: dict, parts: dict, prefix: str, d: int, h: int) -> dict:

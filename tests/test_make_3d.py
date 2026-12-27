@@ -98,7 +98,7 @@ def test_assembly_voxels_match_the_parts(kind):
     model = {"type": kind, "width": 11, "depth": 10, "height": 8}
     parts = m3.build_box(model)
     voxels = m3.assembly.model_voxels(model, parts)
-    owners = m3.shell_owners(11, 10, 8)
+    owners = m3.shell_owners(11, 10, 8, model["floor"])
     assert set(owners) <= set(voxels)
 
 
@@ -150,3 +150,37 @@ def test_elevation_shows_the_nearest_bead():
     voxels = {(0, 0, 0): "H01", (0, 1, 0): "H05", (1, 1, 0): "H10"}
     assert m3.preview.elevation(voxels, "front") == {(0, 0): "H01", (1, 0): "H10"}
     assert m3.preview.elevation(voxels, "back") == {(1, 0): "H05", (0, 0): "H10"}
+
+
+def test_houses_have_no_floor_and_the_walls_still_close():
+    model = {"type": "house", "width": 15, "depth": 12, "height": 10}
+    parts = m3.build_box(model)
+    assert "floor" not in parts
+    walls = sum(len(parts[f]) for f in ("front", "back", "left", "right"))
+    shell = m3.shell_owners(15, 12, 10, floor=False)
+    assert walls == len(shell) + 2 * sum(12 - 2 * k for k in range(6))  # walls plus both gables
+    assert max(r for _, r in parts["front"]) == 9  # the walls reach the ground
+    assert "floor" in m3.build_box({**model, "floor": True})
+
+
+def test_ridge_turret_and_finial(tmp_path):
+    spec = {"models": [
+        {"type": "house", "name": "Kyrkan", "width": 30, "depth": 18, "height": 10,
+         "turret": {"size": 6, "height": 6, "weathercock": True}},
+        {"type": "box", "name": "Tornet", "width": 10, "depth": 10, "height": 16, "floor": False,
+         "lid": True, "cornice": 1, "at": [36, 0]},
+        {"type": "finial", "name": "Korset", "size": 5, "on": "Tornet"}]}
+    result = m3.make(tmp_path / "a.pdf", 10, "Kyrka", spec, preview_path=tmp_path / "a.png")
+    names = [p["part"] for p in result["models"][0]["parts"]]
+    assert "Takryttaren: vänster gavel/sida" in names and "Takryttaren: kula och kors" in names
+    model = {**spec["models"][0]}
+    parts = m3.build_box(model)
+    left, front = parts["turret_left"], parts["turret_front"]
+    bottom = lambda part, c: max(r for x, r in part if x == c)
+    assert bottom(left, 2) < bottom(left, 1)  # V cut over the ridge
+    assert len({bottom(front, c) for c in range(1, 5)}) == 1  # straight bottom
+    assert all(m3.connected(p) for k, p in parts.items() if k.startswith("turret_"))
+    lid = m3.build_box({**spec["models"][1]})["lid"]
+    assert m3.extent(lid) == (12, 12)
+    with pytest.raises(ValueError, match="size"):
+        m3.finial_parts(3, True, False, "H03")
