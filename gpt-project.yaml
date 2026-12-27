@@ -173,6 +173,7 @@ skills:
     scripts:
     - scripts/make_3d.py
     - scripts/assembly.py
+    - scripts/preview.py
     - scripts/make_pattern.py
     - scripts/hama_palette.py
     references:
@@ -208,6 +209,7 @@ engine:
   - scripts/make_pattern.py
   - scripts/make_3d.py
   - scripts/assembly.py
+  - scripts/preview.py
   - scripts/hama_palette.py
   - scripts/selftest.py
   - requirements.txt

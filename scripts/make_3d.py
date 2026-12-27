@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
 from collections import Counter
 from pathlib import Path
@@ -33,10 +34,12 @@ from reportlab.pdfgen import canvas
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import assembly  # noqa: E402
+import preview  # noqa: E402
 from make_pattern import (BOARD, BY_CODE, PITCH_MM, SYMBOLS, available, bead,  # noqa: E402
                           grid_from_spec, profile, ruler)
 
 MIN_SIZE = 6
+MAX_SIZE = 2 * BOARD  # a part may span two joined boards in each direction
 DEFAULTS = {"walls": "H05", "roof": "H12", "floor": "H10", "door": "H21", "window": "H09", "lid": "H03"}
 ROOF_SLOPE = 0.7071  # half the depth on a 45 degree slope: depth / 2 * sqrt(2)
 
@@ -95,7 +98,7 @@ def to_2d(face: str, x: int, y: int, z: int, w: int, d: int, top: int) -> tuple[
     return column, top - 1 - z
 
 
-def check_size(name: str, value, low=MIN_SIZE, high=BOARD) -> int:
+def check_size(name: str, value, low=MIN_SIZE, high=MAX_SIZE) -> int:
     if not isinstance(value, int) or not low <= value <= high:
         raise ValueError(f"{name} måste vara ett heltal mellan {low} och {high}.")
     return value
@@ -198,12 +201,12 @@ def add_dormers(model: dict, parts: dict, w: int, d: int, h: int) -> None:
 
 def build_box(model: dict) -> dict:
     house = model["type"] == "house"
-    w = check_size("width", model.get("width"), high=BOARD - 2 if house else BOARD)
+    w = check_size("width", model.get("width"), high=MAX_SIZE - 2 if house else MAX_SIZE)
     d = check_size("depth", model.get("depth"))
     h = check_size("height", model.get("height"))
     gable = (d + 1) // 2 if house else 0
-    if h + gable > BOARD:
-        raise ValueError(f"Gaveln blir {h + gable} rutor hög; högst {BOARD} får plats på en platta.")
+    if h + gable > MAX_SIZE:
+        raise ValueError(f"Gaveln blir {h + gable} rutor hög; högst {MAX_SIZE} (två hopsatta plattor).")
     owners = shell_owners(w, d, h)
     for k in range(gable):
         for y in range(k, d - k):
@@ -224,7 +227,7 @@ def build_box(model: dict) -> dict:
     if house:
         roof = colour(model, "roof")
         length = round(d * ROOF_SLOPE) + 1
-        if length + 1 > BOARD:
+        if length + 1 > MAX_SIZE:
             raise ValueError("Taket får inte plats på en platta. Minska depth.")
         roof_width = w + 2 if model.get("overhang", True) else w
         for name, rows in (("roof_front", length + 1), ("roof_back", length)):
@@ -247,8 +250,8 @@ def build_pyramid(model: dict) -> dict:
         return build_smooth_pyramid(model)
     if model.get("style", "stepped") != "stepped":
         raise ValueError("style måste vara stepped eller smooth.")
-    w = check_size("width", model.get("width"))
-    d = check_size("depth", model.get("depth", w))
+    w = check_size("width", model.get("width"), high=BOARD)
+    d = check_size("depth", model.get("depth", w), high=BOARD)
     step = check_size("step_height", model.get("step_height", 2), 1, 3)
     code = colour(model, "roof")
     model.update(width=w, depth=d, step_height=step)
@@ -265,7 +268,7 @@ def build_pyramid(model: dict) -> dict:
 
 def build_smooth_pyramid(model: dict) -> dict:
     """Four flat triangles. The two narrow ones sit between the two wide ones."""
-    w = check_size("width", model.get("width"))
+    w = check_size("width", model.get("width"), high=BOARD)
     if model.get("depth", w) != w:
         raise ValueError("Ett slätt pyramidtak måste vara kvadratiskt (depth = width).")
     step = check_size("step_height", model.get("step_height", 2), 2, 3)  # 1 would lie flat
@@ -324,11 +327,29 @@ def pages(model: dict, parts: dict) -> list:
     return [(f"Takets delar, platta {n} av {len(boards)}", b) for n, b in enumerate(boards, 1)]
 
 
+def tiles(part: dict) -> list:
+    """Split a part over joined boards: [(label, cells)] with cells in board coordinates."""
+    width, height = extent(part)
+    across, down = math.ceil(width / BOARD), math.ceil(height / BOARD)
+    left, top = (across * BOARD - width) // 2, (down * BOARD - height) // 2
+    result = []
+    for j in range(down):
+        for i in range(across):
+            cells = {(c + left - i * BOARD, r + top - j * BOARD): v for (c, r), v in part.items()
+                     if 0 <= c + left - i * BOARD < BOARD and 0 <= r + top - j * BOARD < BOARD}
+            if cells:
+                label = f"rad {j + 1}, kolumn {i + 1} av {down} x {across} plattor" if across * down > 1 else ""
+                result.append((label, cells))
+    return result
+
+
 def build_cross(model: dict) -> dict:
     specs = model.get("parts") or []
     if len(specs) != 2:
         raise ValueError("cross kräver exakt två delar i parts.")
     grids = [grid_from_spec(s) for s in specs]
+    if any(max(len(g), len(g[0])) > MAX_SIZE for g in grids):
+        raise ValueError(f"En del får vara högst {MAX_SIZE} rutor i varje riktning.")
     cells = [{(c, r): v for r, row in enumerate(g) for c, v in enumerate(row) if v} for g in grids]
     bottoms = [max(r for _, r in part) for part in cells]
     common = max(bottoms)
@@ -422,7 +443,9 @@ def write_pdf(out: Path, built: list, title: str, age: int, pitch_mm: float) -> 
         line(model["name"], 13, "Helvetica-Bold", 6)
         for key, part in parts.items():
             w, h = extent(part)
-            line(f"- {part_name(key)}: {w} x {h} rutor ({w * pitch_mm / 10:g} x {h * pitch_mm / 10:g} cm), {len(part)} pärlor")
+            joined = math.ceil(w / BOARD) * math.ceil(h / BOARD)
+            note = f". Sätt ihop {joined} plattor." if joined > 1 else ""
+            line(f"- {part_name(key)}: {w} x {h} rutor ({w * pitch_mm / 10:g} x {h * pitch_mm / 10:g} cm), {len(part)} pärlor{note}")
         for number, step in enumerate(steps_for(model), 1):
             line(f"{number}. {step}", 9, gap=4.6)
 
@@ -462,21 +485,20 @@ def write_pdf(out: Path, built: list, title: str, age: int, pitch_mm: float) -> 
     board = BOARD * pitch
     x0, y0 = (page_w - board) / 2, (page_h - board) / 2
     for model, parts in built:
-        for heading, part in pages(model, parts):
-            width, height = extent(part)
-            offset_x, offset_y = (BOARD - width) // 2, (BOARD - height) // 2
+        for heading, label, cells in [(h, *tile) for h, part in pages(model, parts) for tile in tiles(part)]:
             pdf.setFillColor(black)
             pdf.setFont("Helvetica-Bold", 13)
             pdf.drawString(x0, y0 + board + 12 * mm, f"{model['name']}: {heading}")
             pdf.setFont("Helvetica", 9)
-            pdf.drawString(x0, y0 + board + 7 * mm, "UPP är mot sidans överkant. Skala 1:1, lägg under en genomskinlig platta.")
+            pdf.drawString(x0, y0 + board + 7 * mm, "UPP är mot sidans överkant. Skala 1:1, lägg under en genomskinlig platta."
+                           + (f" Del av större bit: {label}." if label else ""))
             pdf.setStrokeColor(HexColor("#999999"))
             pdf.setLineWidth(0.5)
             pdf.rect(x0, y0, board, board)
             for r in range(BOARD):
                 for c in range(BOARD):
                     x, yy = x0 + c * pitch, y0 + board - (r + 1) * pitch
-                    code = part.get((c - offset_x, r - offset_y))
+                    code = cells.get((c, r))
                     if code:
                         bead(pdf, x, yy, code, symbols[code], pitch)
                     else:
@@ -492,7 +514,7 @@ BUILDERS = {"cross": build_cross, "box": build_box, "house": build_box, "pyramid
 
 
 def make(out: Path, age: int, title: str, spec: dict, codes: list[str] | None = None,
-         pitch_mm: float = PITCH_MM) -> dict:
+         pitch_mm: float = PITCH_MM, preview_path: Path | None = None) -> dict:
     colour_limit, _ = profile(age)
     if age < 5:
         raise ValueError("3D-byggen i Midi görs från 5 år. Föreslå ett platt mönster.")
@@ -514,8 +536,11 @@ def make(out: Path, age: int, title: str, spec: dict, codes: list[str] | None = 
     if codes and used - set(codes):
         raise ValueError("Modellen använder färger som inte finns: " + ", ".join(sorted(used - set(codes))))
     counts = write_pdf(out, built, title, age, pitch_mm)
+    if preview_path:
+        preview.render(assembly.place(built), preview_path)
     return {
         "pdf": str(out),
+        "preview": str(preview_path) if preview_path else None,
         "models": [{"name": m["name"], "type": m["type"],
                     "parts": [{"part": part_name(k), "size": list(extent(p)), "beads": len(p)} for k, p in parts.items()]}
                    for m, parts in built],
@@ -530,12 +555,13 @@ def main(argv=None) -> int:
     ap.add_argument("--age", type=int, required=True)
     ap.add_argument("--out", type=Path, default=Path("parlbygge.pdf"))
     ap.add_argument("--title", default="Pärlbygge")
+    ap.add_argument("--preview", type=Path, help="Skriv en PNG med bygget från alla håll")
     ap.add_argument("--colors", help="Koder användaren har, t.ex. H01,H05,H18")
     ap.add_argument("--pitch-mm", type=float, default=PITCH_MM)
     a = ap.parse_args(argv)
     try:
         result = make(a.out, a.age, a.title, json.loads(a.spec.read_text(encoding="utf-8")),
-                      [c.strip().upper() for c in a.colors.split(",")] if a.colors else None, a.pitch_mm)
+                      [c.strip().upper() for c in a.colors.split(",")] if a.colors else None, a.pitch_mm, a.preview)
     except (ValueError, OSError) as exc:
         print(f"FEL: {exc}", file=sys.stderr)
         return 1

@@ -4,7 +4,7 @@ Delar pärlas platt, stryks var för sig och limmas ihop. Kör `scripts/make_3d.
 
 ## Arbetsgång
 
-1. Ta reda på ålder och vad som ska byggas.
+1. Ta reda på ålder och vad som ska byggas. Gäller det en riktig byggnad eller finns foton, följ **Bygga efter foton** nedan innan du väljer mått.
 2. Välj teknik:
    - **cross** (korsade delar): två platta figurer som skjuts ihop i kors. Träd, djur, raket, snöflinga.
    - **box**: låda, med eller utan löst lock.
@@ -12,8 +12,16 @@ Delar pärlas platt, stryks var för sig och limmas ihop. Kör `scripts/make_3d.
    - **pyramid**: trappat pyramidtak av lager, för torn och slott. Ställs på en `box` utan lock med samma mått. Med `"style": "smooth"` blir det i stället fyra släta trianglar (bara kvadratiskt, `step_height` 2 eller 3); standard `stepped` är stadigare och säkrare att få ihop.
    - Sätt ihop flera modeller i samma `models`-lista för till exempel slott (hus och torn) eller tåg (flera lådor). Beskriv själv hur de placeras.
 3. Går motivet inte att bygga så (rörliga delar, rundade former, fri skulptur): säg det och föreslå närmaste variant.
-4. Skriv specifikationen som JSON och kör skriptet. Ändra och kör igen om det säger ifrån.
-5. Leverera PDF:en och berätta delar, mått, antal pärlor, färger, monteringsstegen och att utskriften ska göras i 100 %.
+4. Skriv specifikationen som JSON och kör skriptet med `--preview bild.png`. Ändra och kör igen om det säger ifrån.
+5. Öppna förhandsbilden och jämför den med fotona eller beskrivningen: former, färger, antal fönster, dekor och proportioner. Rätta och kör igen tills det viktigaste stämmer, högst tre varv. Kan du inte se bilder, visa förhandsbilden för användaren och be om synpunkter före utskrift.
+6. Leverera PDF:en och berätta delar, mått, antal pärlor, färger, monteringsstegen och att utskriften ska göras i 100 %. Säg också vad som förenklats eller saknas jämfört med förlagan.
+
+## Bygga efter foton
+
+1. Gå igenom varje foto och skriv en kort lista med kännetecken per byggnadsdel: färg på väggar, tak och omfattningar; takform och antal våningar; antal och form på fönster och dörrar per sida; dekor; detaljer på taket. Skriv bara det du ser. Ange det du inte kan se (till exempel en baksida) som antagande.
+2. Välj en skala för hela bygget, till exempel 1 ruta = 0,5 m, och räkna alla mått från den, så att delarna får rätt storlek mot varandra.
+3. Översätt varje kännetecken till en färg, en `decor` eller en egen modell. Hitta inte på något som inte finns, till exempel ett spetsigt tak på ett torn med platta våningar (använd då `box` med `lid`, även på våningen under en smalare våning, annars syns en öppning). Säg vad som inte går att bygga.
+4. Berätta storleken innan du levererar: antal pärlor, antal delar och cirka hur många plattor. Över ungefär 1 500 pärlor för en sjuåring (eller 4 000 för äldre) är ett stort projekt: föreslå en mindre skala eller att en vuxen delar arbetet.
 
 ## Specifikation
 
@@ -31,10 +39,10 @@ Delar pärlas platt, stryks var för sig och limmas ihop. Kör `scripts/make_3d.
 ```
 
 ```
-python scripts/make_3d.py --age 9 --title "Stugan" --spec bygge.json --out stugan.pdf
+python scripts/make_3d.py --age 9 --title "Stugan" --spec bygge.json --out stugan.pdf --preview stugan.png
 ```
 
-- Mått är yttermått i rutor (1 ruta = 5 mm): minst 6, och varje del ska rymmas på en platta om 29 x 29.
+- Mått är yttermått i rutor (1 ruta = 5 mm): minst 6 och högst 58. En del som är större än 29 rutor delas över två hopsatta plattor; bygg långa byggnader i ett stycke, inte som flera hus efter varandra. Pyramidtak och `pyramid` är högst 29.
 - `door` och `windows` (standard true) styr öppningarnas färgfält. De ritas när höjden är minst 7.
 - `decor` ritar egna detaljer på en del (`front`, `back`, `left`, `right`, `floor`, `roof_front`, `roof_back`, `lid`), räknat från delens övre vänstra hörn; `.` behåller grundfärgen.
 - **cross:** rita båda figurerna breda och sammanhängande, minst 4 rader höga, med material på båda sidor om mitten. `slot_column` (räknat från 1) flyttar skåran.
